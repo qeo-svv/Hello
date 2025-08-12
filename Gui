@@ -1,0 +1,147 @@
+--[[ 
+   Safe Fun Tab GUI
+   Creates a single-tab menu with:
+   - Spin Player
+   - Randomize Color
+   - Super Jump
+   - Fly (Mobile + PC)
+   Works in games you own and is ToS-friendly
+]]--
+
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+---------------------------------------------------
+-- CREATE GUI
+---------------------------------------------------
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FunGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 200, 0, 220)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -110)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = mainFrame
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 5)
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.VerticalAlignment = Enum.VerticalAlignment.Top
+layout.Parent = mainFrame
+
+local function createButton(name, text)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.new(0, 180, 0, 40)
+	btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.TextSize = 18
+	btn.Text = text
+	btn.Font = Enum.Font.GothamBold
+	btn.Parent = mainFrame
+	local btnCorner = Instance.new("UICorner")
+	btnCorner.CornerRadius = UDim.new(0, 8)
+	btnCorner.Parent = btn
+	return btn
+end
+
+local spinButton = createButton("SpinButton", "Spin Player")
+local colorButton = createButton("ColorButton", "Randomize Color")
+local jumpButton = createButton("JumpButton", "Super Jump")
+local flyButton = createButton("FlyButton", "Fly")
+
+---------------------------------------------------
+-- SPIN PLAYER
+---------------------------------------------------
+local spinning = false
+spinButton.MouseButton1Click:Connect(function()
+	spinning = not spinning
+	spinButton.Text = spinning and "Stop Spinning" or "Spin Player"
+	while spinning do
+		character:SetPrimaryPartCFrame(character.PrimaryPart.CFrame * CFrame.Angles(0, math.rad(10), 0))
+		task.wait(0.05)
+	end
+end)
+
+---------------------------------------------------
+-- RANDOMIZE COLOR
+---------------------------------------------------
+colorButton.MouseButton1Click:Connect(function()
+	for _, part in ipairs(character:GetChildren()) do
+		if part:IsA("BasePart") then
+			part.BrickColor = BrickColor.Random()
+		end
+	end
+end)
+
+---------------------------------------------------
+-- SUPER JUMP
+---------------------------------------------------
+jumpButton.MouseButton1Click:Connect(function()
+	humanoid.JumpPower = 100
+	humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	task.wait(1)
+	humanoid.JumpPower = 50
+end)
+
+---------------------------------------------------
+-- FLY (MOBILE + PC)
+---------------------------------------------------
+local flying = false
+local speed = 50
+local bodyGyro
+local bodyVelocity
+local flyConnection
+
+local function startFlying()
+	flying = true
+	flyButton.Text = "Stop Flying"
+
+	local root = character:WaitForChild("HumanoidRootPart")
+
+	bodyGyro = Instance.new("BodyGyro")
+	bodyGyro.P = 9e4
+	bodyGyro.maxTorque = Vector3.new(9e9, 9e9, 9e9)
+	bodyGyro.cframe = root.CFrame
+	bodyGyro.Parent = root
+
+	bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.velocity = Vector3.new(0,0,0)
+	bodyVelocity.maxForce = Vector3.new(9e9, 9e9, 9e9)
+	bodyVelocity.Parent = root
+
+	flyConnection = game:GetService("RunService").RenderStepped:Connect(function()
+		if flying then
+			local moveDirection = humanoid.MoveDirection
+			local vertical = 0
+			if humanoid.Jump then vertical = speed end -- Hold jump to go up
+			bodyVelocity.velocity = Vector3.new(moveDirection.X * speed, vertical, moveDirection.Z * speed)
+			bodyGyro.cframe = workspace.CurrentCamera.CFrame
+		end
+	end)
+end
+
+local function stopFlying()
+	flying = false
+	flyButton.Text = "Fly"
+	if bodyGyro then bodyGyro:Destroy() end
+	if bodyVelocity then bodyVelocity:Destroy() end
+	if flyConnection then flyConnection:Disconnect() end
+end
+
+flyButton.MouseButton1Click:Connect(function()
+	if flying then
+		stopFlying()
+	else
+		startFlying()
+	end
+end)
